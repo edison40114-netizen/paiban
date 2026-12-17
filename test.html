@@ -28,14 +28,21 @@ var q = new URLSearchParams(location.search), s = (q.get('s') || '').toUpperCase
 var f = document.getElementById('app');
 f.onload = function () { document.getElementById('msg').style.display = 'none'; };
 f.src = EXEC + (s ? '?s=' + s : '');
-window.addEventListener('message', function (e) {
-  var h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; }
-  if (!/\.googleusercontent\.com$/.test(h)) return;
-  var d = e.data || {}; if (d.app !== '排班系統' || d.cmd !== 'reload') return;
-  var ss = String(d.s || s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-  document.getElementById('msg').style.display = '';
-  f.src = EXEC + '?' + (ss ? 's=' + ss + '&' : '') + 't=' + Date.now();
-});
+// 中繼網頁要加的程式（正式版 APPOK 用 /\.googleusercontent\.com$/）
+function relayInstall(f, s, EXEC, APPOK) {
+  window.addEventListener('message', function (e) {
+    var h = ''; try { h = new URL(e.origin).hostname; } catch (x) { return; }
+    if (!APPOK.test(h)) return;
+    var d = e.data || {}; if (d.app !== '排班系統') return;
+    var st = String(d.s || s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), key = 'pbx_tok_' + (st || 'MAIN');
+    if (d.cmd === 'hello') { var t = ''; try { t = localStorage.getItem(key) || ''; } catch (x) {} var dev = ''; try { dev = localStorage.getItem('pbx_dev') || ''; } catch (x) {}
+      e.source.postMessage({ app: '排班系統', cmd: 'tok', tok: t, dev: dev }, e.origin); }
+    else if (d.cmd === 'save') { try { if (typeof d.tok === 'string') { if (/^[0-9a-f]{64}$/.test(d.tok)) localStorage.setItem(key, d.tok); else if (d.tok === '') localStorage.removeItem(key); }
+      if (d.dev && /^[a-z0-9]{16,80}$/i.test(d.dev) && !localStorage.getItem('pbx_dev')) localStorage.setItem('pbx_dev', d.dev); } catch (x) {} }
+    else if (d.cmd === 'reload') { f.src = EXEC + '?' + (st ? 's=' + st + '&' : '') + 't=' + Date.now(); }
+  });
+}
+relayInstall(f, s, EXEC, /\.googleusercontent\.com$/);
 </script>
 </body>
 </html>
